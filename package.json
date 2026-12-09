@@ -1,0 +1,15 @@
+{
+  "name": "gotogo-clone-server",
+  "version": "1.0.0",
+  "main": "merger.js",
+  "scripts": {
+    "start": "node merger.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "mongoose": "^9.1.4",
+    "razorpay": "^2.9.6"
+  }
+}
