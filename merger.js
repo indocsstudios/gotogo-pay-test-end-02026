@@ -4,10 +4,14 @@ const cors = require("cors");
 const Razorpay = require("razorpay");
 const crypto = require("crypto");
 const mongoose = require("mongoose");
-const sendBookingEmail = require("./utils/sendBookingEmail");
+const {
+  sendBookingEmail,
+  sendAgraBookingEmail,
+} = require("./utils/sendBookingEmail");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "gotogo.care@gmail.com";
 
 // ==================================================
 // 1. MIDDLEWARE
@@ -234,6 +238,13 @@ app.post("/api/agra/verify", async (req, res) => {
     }
 
     await addBookingToSheet(completeData);
+
+    // ✅ Send Brevo Emails (Customer + Admin)
+    await Promise.all([
+      sendAgraBookingEmail(completeData, billing?.email, false),
+      sendAgraBookingEmail(completeData, ADMIN_EMAIL, true),
+    ]);
+
     res.json({ success: true, travelers: travelersWithUrls });
   } else {
     res.status(400).json({ success: false, message: "Invalid Signature" });
@@ -261,13 +272,22 @@ app.post("/api/agra/book-cash", async (req, res) => {
         cart,
         travelers: travelersWithUrls,
       }).save();
+      console.log("✅ Agra Cash Ticket Saved in DB");
     } catch (e) {
       console.error("DB Error:", e.message);
     }
 
     await addBookingToSheet(completeData);
+
+    // ✅ Send Brevo Emails (Customer + Admin)
+    await Promise.all([
+      sendAgraBookingEmail(completeData, billing?.email, false),
+      sendAgraBookingEmail(completeData, ADMIN_EMAIL, true),
+    ]);
+
     res.json({ success: true, message: "Cash booking processed." });
   } catch (error) {
+    console.error("Agra Cash Error:", error.message);
     res.status(500).json({ success: false, message: "Server error." });
   }
 });
@@ -346,9 +366,10 @@ app.post("/api/airport/verify", async (req, res) => {
       );
       console.log("✅ Airport Data Sent to Google Sheet");
 
+      // ✅ Send Brevo Emails (Customer + Admin)
       await Promise.all([
         sendBookingEmail(bookingData, email, false),
-        sendBookingEmail(bookingData, "care@gotogotravelsolutions.com", true),
+        sendBookingEmail(bookingData, ADMIN_EMAIL, true),
       ]);
 
       res.json({ success: true });
