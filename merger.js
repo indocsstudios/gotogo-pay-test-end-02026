@@ -338,6 +338,7 @@ app.post("/api/airport/verify", async (req, res) => {
           }))
         : [];
 
+      // 1. Save to MongoDB
       const newTicket = new AirportBooking({
         ticketNumber: bookingData.ticketNumber,
         paymentId: razorpay_payment_id,
@@ -355,18 +356,31 @@ app.post("/api/airport/verify", async (req, res) => {
       await newTicket.save();
       console.log("✅ Airport Ticket Saved in DB");
 
-      await fetch(
-        process.env.AIRPORT_SCRIPT_URL ||
-          "https://script.google.com/macros/s/AKfycbzhRiT2g1RW5vlgpMv_IO-EH9JHUVchk1LcF0ofUD-WTzUS1TnwWzihrgDa8dqPIloW/exec",
-        {
-          method: "POST",
-          body: JSON.stringify(bookingData),
-          headers: { "Content-Type": "application/json" },
-        }
-      );
-      console.log("✅ Airport Data Sent to Google Sheet");
+      // 2. Sync to Airport Google Sheet (with email & paymentStatus + response log)
+      try {
+        const airportSheetPayload = {
+          ...bookingData,
+          email: bookingData.email || email || "",
+          paymentStatus: bookingData.paymentStatus || "Paid",
+        };
 
-      // ✅ Send Brevo Emails (Customer + Admin)
+        const sheetUrl =
+          process.env.AIRPORT_SCRIPT_URL ||
+          "https://script.google.com/macros/s/AKfycbzhRiT2g1RW5vlgpMv_IO-EH9JHUVchk1LcF0ofUD-WTzUS1TnwWzihrgDa8dqPIloW/exec";
+
+        const sheetRes = await fetch(sheetUrl, {
+          method: "POST",
+          body: JSON.stringify(airportSheetPayload),
+          headers: { "Content-Type": "application/json" },
+        });
+
+        const sheetText = await sheetRes.text();
+        console.log("📄 Airport Sheet Response:", sheetRes.status, sheetText);
+      } catch (sheetErr) {
+        console.error("❌ Airport Sheet Error:", sheetErr.message);
+      }
+
+      // 3. Send Brevo Emails (Customer + Admin)
       await Promise.all([
         sendBookingEmail(bookingData, email, false),
         sendBookingEmail(bookingData, ADMIN_EMAIL, true),
